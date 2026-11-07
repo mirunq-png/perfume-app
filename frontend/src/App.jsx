@@ -12,6 +12,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { tryRefresh, api, setAccessToken } from './utils/api';
 import './styles/theme.css';
 import './styles/App.css';
+import Dashboard from './pages/Dashboard';
 
 function ProtectedRoute({ user, children }) {
   if (user === null) return <Navigate to="/login" replace />; // not logged in
@@ -21,13 +22,13 @@ function ProtectedRoute({ user, children }) {
 
 function App() {
   const [user, setUser] = useState(undefined); // undefined = checking, null = not logged in, string = username
-
+  const [role, setRole]=useState(null);
   useEffect(() => {
    tryRefresh()
-         .then(response => {
-           if (response) {
-             // if response is an object, grab .username; otherwise just use the string
-                       setUser(typeof response === 'string' ? response : response.username);
+         .then(data => {
+           if (data) {
+             setUser(data.username);
+             setRole(data.role);
            } else {
              setUser(null);
            }
@@ -35,8 +36,9 @@ function App() {
       .catch(() => setUser(null));
   }, []);
 
-  function handleLogin(username) {
+  function handleLogin(username, role) {
     setUser(username);
+    setRole(role);
   }
 
   async function handleLogout() {
@@ -47,6 +49,7 @@ function App() {
       } finally {
         setAccessToken(null);
         setUser(null);
+        setRole(null);
       }
     }
 
@@ -92,6 +95,11 @@ function App() {
               <Filter />
             </ProtectedRoute>
           } />
+            <Route path="/dashboard" element={
+              <ProtectedRoute user={user}>
+                <Dashboard role={role} />
+              </ProtectedRoute>
+            } />
         </Routes>
       </BrowserRouter>
     </ThemeProvider>

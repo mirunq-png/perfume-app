@@ -45,6 +45,7 @@ export default function Home({ onLogout, user }) {
         <div className="horizontal-menu">
           <button onClick={() => navigate('/collection')}>View collection</button>
           <button onClick={() => navigate('/filter')}>Filter collection</button>
+          <button onClick={() => navigate('/dashboard')}>Dashboard</button>
         </div>
         {welcomeImage && (
           <img

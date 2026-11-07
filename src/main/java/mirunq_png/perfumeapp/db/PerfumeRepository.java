@@ -28,6 +28,7 @@ public interface PerfumeRepository extends JpaRepository<Perfume,Integer>
             "and p.activ=1 " +
             "and p.user=:user")
     List<Perfume> searchBySeason(@Param("season") Season season, @Param("user") User user);
+    // global stats
     @Query("""
         select new mirunq_png.perfumeapp.model.dto.SeasonCount(s, count(p))
         from Perfume p
@@ -46,4 +47,23 @@ public interface PerfumeRepository extends JpaRepository<Perfume,Integer>
         order by count(p) desc, b.name
         """)
     List<BrandCount> countByBrand();
+    @Query("""
+        select new mirunq_png.perfumeapp.model.dto.SeasonCount(s, count(p))
+        from Perfume p
+        join p.seasons s
+        where p.activ = 1 and p.user = :user
+        group by s
+        order by count(p) desc
+        """)
+    // user stats
+    List<SeasonCount> countBySeasonForUser(@Param("user") User user);
+    @Query("""
+        select new mirunq_png.perfumeapp.model.dto.BrandCount(b.name, count(p))
+        from Perfume p
+        join p.brand b
+        where p.activ = 1 and p.user = :user
+        group by b.id, b.name
+        order by count(p) desc, b.name
+        """)
+    List<BrandCount> countByBrandForUser(@Param("user") User user);
 }

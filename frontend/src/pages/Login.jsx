@@ -22,7 +22,7 @@ export default function Login({ onLogin }) {
       if (response.status === 200) {
         const data = await response.json();
         setAccessToken(data.accessToken);
-        onLogin(data.username);
+        onLogin(data.username, data.role);
         navigate('/');
       } else {
         const data = await response.json();
