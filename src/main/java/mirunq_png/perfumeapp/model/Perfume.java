@@ -1,5 +1,6 @@
 package mirunq_png.perfumeapp.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -26,7 +27,7 @@ public class Perfume
     private Brand brand;
 
     @Column(name="cantitate_ml")
-    private int ml;
+    private Integer ml;
 
     @Column(name="tip_parfum")
     @Enumerated(EnumType.STRING)
@@ -50,12 +51,20 @@ public class Perfume
     @Enumerated(EnumType.STRING)
     private Set<Season> seasons = new HashSet<>();
 
+    @JsonIgnore
     @ManyToOne
     @JoinColumn(name="user_id", nullable=false)
     private User user;
 
+    @JsonIgnore
+    @Column(name="ctlg_parfum_id")
+    private Integer catalogueId;
+
+    public Integer getCatalogueId() { return catalogueId; }
+    public void setCatalogueId(Integer catalogueId) { this.catalogueId = catalogueId; }
+
     public Perfume() {}
-    public Perfume(String name, Brand brand, int ml, Type type)
+    public Perfume(String name, Brand brand, Integer ml, Type type)
     {
         this.name = name;
         this.brand = brand;
@@ -75,10 +84,10 @@ public class Perfume
     public void setName(String name) {
         this.name = name;
     }
-    public int getMl() {
+    public Integer getMl() {
         return ml;
     }
-    public void setMl(int ml) {
+    public void setMl(Integer ml) {
         this.ml = ml;
     }
     public List<PerfumeNote> getNotes() {

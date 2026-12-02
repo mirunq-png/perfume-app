@@ -1,101 +1,17 @@
 package mirunq_png.perfumeapp.service;
 
-import mirunq_png.perfumeapp.model.*;
+import mirunq_png.perfumeapp.model.NoteLayer;
+import mirunq_png.perfumeapp.model.Perfume;
+import mirunq_png.perfumeapp.model.Type;
 import org.springframework.stereotype.Service;
-
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
 
 import static mirunq_png.perfumeapp.utility.StringUtils.formatText;
 
 @Service
-public class LayeringService
+public class LegacyLayeringService
 {
-    private static final double MAX_RATING = 10.0;
-    private static final Map<NoteLayer, Double> LAYER_WEIGHT =
-            Map.of(NoteLayer.TOP, 0.20, NoteLayer.HEART, 0.35, NoteLayer.BASE, 0.45);
-    private final NoteRarity rarity;
-
-    public LayeringService(NoteRarity rarity) { this.rarity = rarity; }
-    /** null = component skipped (missing data) */
-    public record Breakdown(Double pyramid, Double sharedNotes, Double type, Double season,
-                            Double rating, double total, List<String> sharedNoteNames) {}
-
-    public Breakdown score(Perfume p1, Perfume p2)
-    {
-        Overlap overlap = noteOverlap(p1, p2);
-        Double pyramid = calculatePyramidComplementarity(p1, p2);
-        Double type = (p1.getType() == null || p2.getType() == null) ? null : calculateTypeCompatibility(p1, p2);
-        Double season = seasonJaccard(p1, p2);
-        Double rating = (p1.getRating() == null || p2.getRating() == null) ? null
-                : ((p1.getRating() + p2.getRating()) / 2.0) / MAX_RATING;
-
-        Double[] values  = { pyramid, overlap.score(), type, season, rating };
-        double[] weights = { 0.20,    0.35,            0.20, 0.15,   0.10 };
-        double sum = 0, wSum = 0;
-        for (int i = 0; i < values.length; i++)
-            if (values[i] != null) { sum += values[i] * weights[i]; wSum += weights[i]; }
-        double total = wSum == 0 ? 0 : sum / wSum;   // renormalise over available components
-
-        return new Breakdown(pyramid, overlap.score(), type, season, rating, total, overlap.shared());
-    }
-    public double calculateScore(Perfume p1, Perfume p2) { return score(p1, p2).total(); }
-
-    private record Overlap(Double score, List<String> shared) {}
-
-    private Overlap noteOverlap(Perfume a, Perfume b)
-    {
-        Map<String, PerfumeNote> ia = index(a), ib = index(b);
-        if (ia.isEmpty() || ib.isEmpty()) return new Overlap(null, List.of());
-
-        Set<String> keys = new TreeSet<>(ia.keySet());
-        keys.addAll(ib.keySet());
-        double inter = 0, union = 0;
-        List<String> shared = new ArrayList<>();
-        for (String k : keys)
-        {
-            PerfumeNote pn = ia.containsKey(k) ? ia.get(k) : ib.get(k);
-            double w = LAYER_WEIGHT.get(pn.getLayer()) * rarity.of(pn.getNote().getId());
-            union += w;
-            if (ia.containsKey(k) && ib.containsKey(k))
-            {
-                inter += w;
-                shared.add(pn.getNote().getName() + " (" + pn.getLayer().name().toLowerCase() + ")");
-            }
-        }
-        return new Overlap(union == 0 ? null : inter / union, shared);
-    }
-
-    private Map<String, PerfumeNote> index(Perfume p)
-    {
-        Map<String, PerfumeNote> m = new HashMap<>();
-        for (PerfumeNote pn : p.getNotes())
-            m.put(pn.getNote().getId() + ":" + pn.getLayer(), pn);
-        return m;
-    }
-
-    private Double seasonJaccard(Perfume p1, Perfume p2)
-    {
-        if (p1.getSeasons().isEmpty() || p2.getSeasons().isEmpty()) return null;
-        Set<Season> union = new HashSet<>(p1.getSeasons());
-        union.addAll(p2.getSeasons());
-        long shared = p1.getSeasons().stream().filter(p2.getSeasons()::contains).count();
-        return (double) shared / union.size();
-    }
-
-    public String getExplanation(Perfume p1, Perfume p2) { return explain(p1, p2, score(p1, p2)); }
-
-    public String explain(Perfume p1, Perfume p2, Breakdown b)
-    {
-        StringBuilder sb = new StringBuilder();
-        if (b.pyramid() == 1.0) sb.append("Together they cover top, heart and base. ");
-        else if (b.pyramid() == 0.75) sb.append("Good top and base balance. ");
-        if (!b.sharedNoteNames().isEmpty())
-            sb.append("Shared notes: ").append(String.join(", ", b.sharedNoteNames())).append(". ");
-        if (b.type() != null && b.type() == 1.0) sb.append("Body mist and EDP complement each other. ");
-        if (b.season() != null && b.season() >= 0.99) sb.append("Same seasons. ");
-        if (b.rating() != null && b.rating() >= 0.8) sb.append("Both highly rated. ");
-        return sb.length() == 0 ? "Compatible based on overall profile." : sb.toString().trim();
-    }
     public List<Perfume> getRecommendations(Perfume base, List<Perfume> all, int limit)
     {
         List<Perfume> candidates = new ArrayList<>();
@@ -117,15 +33,15 @@ public class LayeringService
      * - Season overlap (15%): Same seasons preferred
      * - Rating (10%): User preference is taken into consideration
      */
-//    public double calculateScore(Perfume p1, Perfume p2)
-//    {
-//        double pyramidScore = calculatePyramidComplementarity(p1,p2);
-//        double sharedNotesScore = calculateSharedNotes(p1,p2);
-//        double typeCompatibilityScore = calculateTypeCompatibility(p1,p2);
-//        double seasonScore = calculateSeasonOverlap(p1,p2);
-//        double ratingScore = calculateRatingScore(p1,p2);
-//        return (pyramidScore * 0.2) + (sharedNotesScore * 0.35) + (typeCompatibilityScore * 0.2) + (seasonScore * 0.15) + (ratingScore*0.1);
-//    }
+    public double calculateScore(Perfume p1, Perfume p2)
+    {
+        double pyramidScore = calculatePyramidComplementarity(p1,p2);
+        double sharedNotesScore = calculateSharedNotes(p1,p2);
+        double typeCompatibilityScore = calculateTypeCompatibility(p1,p2);
+        double seasonScore = calculateSeasonOverlap(p1,p2);
+        double ratingScore = calculateRatingScore(p1,p2);
+        return (pyramidScore * 0.2) + (sharedNotesScore * 0.35) + (typeCompatibilityScore * 0.2) + (seasonScore * 0.15) + (ratingScore*0.1);
+    }
     /**
      * Pyramid Complementarity (0.0 - 1.0)
      * Perfect: This BASE-heavy, Candidate TOP-heavy
@@ -226,37 +142,37 @@ public class LayeringService
     /**
      * Human-readable explanation of why this is a good layer
      */
-//    public String getExplanation(Perfume p1, Perfume p2)
-//    {
-//        StringBuilder explanation = new StringBuilder();
-//        double pyramidScore = calculatePyramidComplementarity(p1,p2);
-//        if (pyramidScore == 1.0)
-//            explanation.append("Perfect Pyramid (Covers Top, Mid, Base). ");
-//        else if (pyramidScore == 0.75)
-//            explanation.append("Great Top & Base balance. ");
-//
-//        double typeScore = calculateTypeCompatibility(p1,p2);
-//        if (typeScore == 1.0)
-//            explanation.append("Flawless EDP + BM combo. ");
-//        long shared = countSharedNotes(p1,p2);
-//        if (shared >= 2)
-//            explanation.append("Incredible bond (").append(shared).append(" shared notes). ");
-//        else if (shared == 1)
-//            explanation.append("Anchored by 1 shared note. ");
-//
-//        double avgRating = (p1.getRating() + p2.getRating()) / 2.0f;
-//        if (avgRating >= 8.0f)
-//            explanation.append("Both highly rated (avg ").append(String.format("%.1f", avgRating)).append("). ");
-//        else if (p1.getRating() >= 8.0f)
-//            explanation.append(formatText(p1.getName())).append(" is highly rated. ");
-//        else if (p2.getRating() >= 8.0f)
-//            explanation.append(formatText(p2.getName())).append(" is highly rated. ");
-//
-//        // If it somehow scored well but didn't trigger the above texts, give a nice default
-//        if (explanation.length() == 0)
-//            return "Compatible based on season and overall profile.";
-//        return explanation.toString().trim();
-//    }
+    public String getExplanation(Perfume p1, Perfume p2)
+    {
+        StringBuilder explanation = new StringBuilder();
+        double pyramidScore = calculatePyramidComplementarity(p1,p2);
+        if (pyramidScore == 1.0)
+            explanation.append("Perfect Pyramid (Covers Top, Mid, Base). ");
+        else if (pyramidScore == 0.75)
+            explanation.append("Great Top & Base balance. ");
+
+        double typeScore = calculateTypeCompatibility(p1,p2);
+        if (typeScore == 1.0)
+            explanation.append("Flawless EDP + BM combo. ");
+        long shared = countSharedNotes(p1,p2);
+        if (shared >= 2)
+            explanation.append("Incredible bond (").append(shared).append(" shared notes). ");
+        else if (shared == 1)
+            explanation.append("Anchored by 1 shared note. ");
+
+        double avgRating = (p1.getRating() + p2.getRating()) / 2.0f;
+        if (avgRating >= 8.0f)
+            explanation.append("Both highly rated (avg ").append(String.format("%.1f", avgRating)).append("). ");
+        else if (p1.getRating() >= 8.0f)
+            explanation.append(formatText(p1.getName())).append(" is highly rated. ");
+        else if (p2.getRating() >= 8.0f)
+            explanation.append(formatText(p2.getName())).append(" is highly rated. ");
+
+        // If it somehow scored well but didn't trigger the above texts, give a nice default
+        if (explanation.length() == 0)
+            return "Compatible based on season and overall profile.";
+        return explanation.toString().trim();
+    }
     /**
      * Helper: Count shared notes between two perfumes
      */

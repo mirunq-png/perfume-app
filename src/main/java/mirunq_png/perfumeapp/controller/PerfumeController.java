@@ -7,6 +7,7 @@ import mirunq_png.perfumeapp.db.PerfumeRepository;
 import mirunq_png.perfumeapp.db.UserRepository;
 import mirunq_png.perfumeapp.model.*;
 import mirunq_png.perfumeapp.service.LayeringService;
+import mirunq_png.perfumeapp.service.LegacyLayeringService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -22,13 +23,15 @@ public class PerfumeController
     private final BrandRepository brandRepository;
     private final NoteRepository noteRepository;
     private final UserRepository userRepository;
+    private final LayeringService layeringService;
 
-    public PerfumeController(PerfumeRepository perfumeRepository, BrandRepository brandRepository, NoteRepository noteRepository, UserRepository userRepository)
+    public PerfumeController(PerfumeRepository perfumeRepository, BrandRepository brandRepository, NoteRepository noteRepository, UserRepository userRepository, LayeringService layeringService)
     {
         this.perfumeRepository = perfumeRepository;
         this.brandRepository = brandRepository;
         this.noteRepository = noteRepository;
         this.userRepository = userRepository;
+        this.layeringService = layeringService;
     }
 
     // get = reads/retrieves data
@@ -54,17 +57,18 @@ public class PerfumeController
             if (base == null)
                 return ResponseEntity.notFound().build();
             List<Perfume> all = perfumeRepository.findByActivAndUser(1,user);
-            LayeringService ls = new LayeringService();
-            List<Perfume> recommendations = ls.getRecommendations(base, all, limit);
+            List<Perfume> recommendations = layeringService.getRecommendations(base, all, limit);
             Map<String, Object> result = new HashMap<>();
             result.put("baseName", base.getBrand().getName() + " " + base.getName());
             List<Map<String, Object>> matches = new ArrayList<>();
             for (Perfume rec : recommendations)
             {
+                LayeringService.Breakdown b = layeringService.score(base, rec);
                 Map<String, Object> matchData = new HashMap<>();
                 matchData.put("perfume", rec);
-                matchData.put("explanation", ls.getExplanation(base, rec));
-                matchData.put("score", Math.round(ls.calculateScore(base, rec) * 100));
+                matchData.put("score", Math.round(b.total() * 100));
+                matchData.put("explanation", layeringService.explain(base, rec, b));
+                matchData.put("breakdown", b);
                 matches.add(matchData);
             }
             result.put("recommendations", matches);
@@ -137,11 +141,10 @@ public class PerfumeController
                 .orElseGet(() -> brandRepository.save(new Brand(brandName)));
         p.setName((String) body.get("name"));
         p.setBrand(brand);
-        p.setMl((Integer) body.get("ml"));
+        p.setMl(body.get("ml") != null ? ((Number) body.get("ml")).intValue() : null);
         String typeStr = (String) body.get("type");
         p.setType(typeStr != null && !typeStr.isBlank() ? Type.valueOf(typeStr.toUpperCase()) : null);
-        double rating = body.get("rating") != null ? ((Number) body.get("rating")).floatValue() : 0;
-        p.setRating(rating);
+        p.setRating(body.get("rating") != null ? ((Number) body.get("rating")).doubleValue() : null);
 
         p.getNotes().clear(); // wipes notes
         perfumeRepository.saveAndFlush(p);
@@ -181,14 +184,13 @@ public class PerfumeController
     {
         String name=(String)body.get("name");
         String brandName=(String)body.get("brand");
-        int ml=(Integer)body.get("ml");
+        Integer ml = body.get("ml") != null ? ((Number) body.get("ml")).intValue() : null;
         String typeStr=(String)body.get("type");
         Type type=typeStr != null && !typeStr.isBlank() ? Type.valueOf(typeStr.toUpperCase()) : null;
-        double rating=body.get("rating") != null ? ((Number)body.get("rating")).floatValue() : 0;
         String seasonsRaw=(String)body.get("seasons");
         Brand brand = resolveBrand(brandName);
         Perfume p = new Perfume(name, brand, ml, type);
-        p.setRating(rating);
+        p.setRating(body.get("rating") != null ? ((Number) body.get("rating")).doubleValue() : null);
         p.setUser(user);
 
         if (seasonsRaw != null && !seasonsRaw.trim().isEmpty())
