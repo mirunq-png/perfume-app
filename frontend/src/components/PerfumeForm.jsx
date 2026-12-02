@@ -34,15 +34,15 @@ export default function PerfumeForm({ onSubmit, loading, initialData = null, onD
     if (initialData?.notes) {
       const topNotes = initialData.notes
         .filter((n) => n.layer === 'TOP')
-        .map((n) => n.note.name)
+        .map((n) => formatText(n.note.name))
         .join(', ');
       const heartNotes = initialData.notes
         .filter((n) => n.layer === 'HEART')
-        .map((n) => n.note.name)
+        .map((n) => formatText(n.note.name))
         .join(', ');
       const baseNotes = initialData.notes
         .filter((n) => n.layer === 'BASE')
-        .map((n) => n.note.name)
+        .map((n) => formatText(n.note.name))
         .join(', ');
 
       setFormData((prev) => ({
