@@ -158,7 +158,7 @@ public class LayeringService
         else if (shared == 1)
             explanation.append("Anchored by 1 shared note. ");
 
-        float avgRating = (p1.getRating() + p2.getRating()) / 2.0f;
+        double avgRating = (p1.getRating() + p2.getRating()) / 2.0f;
         if (avgRating >= 8.0f)
             explanation.append("Both highly rated (avg ").append(String.format("%.1f", avgRating)).append("). ");
         else if (p1.getRating() >= 8.0f)
@@ -187,7 +187,7 @@ public class LayeringService
     }
     public double calculateRatingScore(Perfume p1, Perfume p2)
     {
-        float avg = (p1.getRating() + p2.getRating()) / 2.0f;
+        double avg = (p1.getRating() + p2.getRating()) / 2.0f;
         return avg / 10.0;
     }
 }

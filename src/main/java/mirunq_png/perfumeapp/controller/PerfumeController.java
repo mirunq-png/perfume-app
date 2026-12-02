@@ -140,7 +140,7 @@ public class PerfumeController
         p.setMl((Integer) body.get("ml"));
         String typeStr = (String) body.get("type");
         p.setType(typeStr != null && !typeStr.isBlank() ? Type.valueOf(typeStr.toUpperCase()) : null);
-        float rating = body.get("rating") != null ? ((Number) body.get("rating")).floatValue() : 0;
+        double rating = body.get("rating") != null ? ((Number) body.get("rating")).floatValue() : 0;
         p.setRating(rating);
 
         p.getNotes().clear(); // wipes notes
@@ -184,7 +184,7 @@ public class PerfumeController
         int ml=(Integer)body.get("ml");
         String typeStr=(String)body.get("type");
         Type type=typeStr != null && !typeStr.isBlank() ? Type.valueOf(typeStr.toUpperCase()) : null;
-        float rating=body.get("rating") != null ? ((Number)body.get("rating")).floatValue() : 0;
+        double rating=body.get("rating") != null ? ((Number)body.get("rating")).floatValue() : 0;
         String seasonsRaw=(String)body.get("seasons");
         Brand brand = resolveBrand(brandName);
         Perfume p = new Perfume(name, brand, ml, type);

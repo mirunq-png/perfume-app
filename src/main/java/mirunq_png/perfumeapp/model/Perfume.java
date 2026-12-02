@@ -1,6 +1,9 @@
 package mirunq_png.perfumeapp.model;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -29,8 +32,9 @@ public class Perfume
     @Enumerated(EnumType.STRING)
     private Type type;
 
-    @Column(name="rating")
-    private float rating;
+    @Column(name = "rating")
+    @JdbcTypeCode(SqlTypes.NUMERIC)
+    private Double rating;
 
     @Column(name="activ")
     private int activ = 1;
@@ -95,10 +99,10 @@ public class Perfume
     public void setType(Type type) {
         this.type = type;
     }
-    public float getRating() {
+    public Double getRating() {
         return rating;
     }
-    public void setRating(float rating) {
+    public void setRating(Double rating) {
         this.rating = rating;
     }
     public int getId() {

@@ -9,3 +9,4 @@ src/main/resources/application.properties
 src/main/resources/config.properties
 src/main/resources/*.sql
 src/main/resources/static/
+src/main/resources/datasetRaw.csv
