@@ -107,7 +107,7 @@ export default function Collection() {
                     >
                       <td>{formatText(perfume.brand.name)}</td>
                       <td>{formatText(perfume.name)}</td>
-                      <td>{perfume.ml} ml</td>
+                      <td>{perfume.ml ? `${perfume.ml}` : 'N/A'}</td>
                       <td>
                         <div className="notes-column">
                           <div className="note-item"><strong>Top</strong><p>{topNotes}</p></div>
