@@ -40,6 +40,7 @@ function capitalize(s) {
 function normalizeSeasons(list) {
   const counts = new Map(list.map(s => [s.season, s.perfumes]));
   return SEASON_ORDER.map(s => ({
+    key: s,
     name: capitalize(s),
     perfumes: counts.get(s) ?? 0,
   }));
@@ -47,14 +48,93 @@ function normalizeSeasons(list) {
 
 // top N brands as-is, everything else merged into "Other"
 function normalizeBrands(list) {
-  const top = list.slice(0, TOP_BRANDS).map(b => ({ name: b.brand, perfumes: b.perfumes }));
+  const top = list.slice(0, TOP_BRANDS).map(b => ({ key: b.brand, name: b.brand, perfumes: b.perfumes }));
   const otherTotal = list.slice(TOP_BRANDS).reduce((sum, b) => sum + b.perfumes, 0);
-  if (otherTotal > 0) top.push({ name: 'Other', perfumes: otherTotal });
+  if (otherTotal > 0) {
+    const otherCount = list.length - TOP_BRANDS;
+    top.push({ key: null, name: `Other (${otherCount} brands)`, perfumes: otherTotal });
+  }
   return top;
 }
 
 function normalizeNotes(list) {
-  return list.slice(0, TOP_NOTES).map(n => ({ name: n.note, perfumes: n.perfumes }));
+  return list.slice(0, TOP_NOTES).map(n => ({ key: n.note, name: n.note, perfumes: n.perfumes }));
+}
+
+const TYPE_LABELS = { season: 'Season', brand: 'Brand', note: 'Note' };
+
+function PerfumeDrawer({ selection, scope, onClose }) {
+  const [perfumes, setPerfumes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+
+    const base = scope === 'all' ? '/api/admin/stats/perfumes' : '/api/stats/me/perfumes';
+    const params = new URLSearchParams({ type: selection.type, value: selection.key });
+
+    api.get(`${base}?${params}`)
+      .then(async res => {
+        if (!res) return;
+        if (!res.ok) throw new Error(`Status ${res.status}`);
+        const data = await res.json();
+        if (!cancelled) setPerfumes(data);
+      })
+      .catch(err => {
+        console.error(err);
+        if (!cancelled) setError('Could not load perfumes.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => { cancelled = true; };
+  }, [selection, scope]);
+
+  useEffect(() => {
+    function onKey(e) { if (e.key === 'Escape') onClose(); }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  return (
+    <div className="drawer-overlay" onClick={onClose}>
+      <aside className="drawer" role="dialog" aria-modal="true"
+             onClick={e => e.stopPropagation()}>
+        <header className="drawer-header">
+          <h2>
+            {TYPE_LABELS[selection.type]}: {selection.label}
+            {!loading && !error && ` (${perfumes.length})`}
+          </h2>
+          <button className="drawer-close" onClick={onClose} aria-label="Close">×</button>
+        </header>
+
+        <div className="drawer-body">
+          {loading && <p className="dashboard-message">Loading...</p>}
+          {error && <p className="dashboard-message dashboard-error">{error}</p>}
+          {!loading && !error && perfumes.length === 0 && (
+            <p className="dashboard-message">No perfumes found.</p>
+          )}
+          {!loading && !error && perfumes.length > 0 && (
+            <ul className="drawer-list">
+              {perfumes.map(p => (
+                <li key={p.id} className="drawer-item">
+                  <div className="drawer-item-name">{p.brand} {p.name}</div>
+                  <div className="drawer-item-meta">
+                    {p.ml} ml · {p.rating}/10
+                    {scope === 'all' && ` · ${p.owner}`}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </aside>
+    </div>
+  );
 }
 
 export default function Dashboard({ role }) {
@@ -67,6 +147,17 @@ export default function Dashboard({ role }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  const [selection, setSelection] = useState(null); // { type, key, label }
+  function changeScope(next) {
+      setScope(next);
+      setSelection(null); // never show a list from the other scope
+    }
+  function handleSelect(type, list, d) {
+      const name = d?.name ?? d?.payload?.name;
+      const entry = list.find(e => e.name === name);
+      if (!entry || !entry.key || entry.perfumes === 0) return; // Other and empty seasons aren't clickable
+      setSelection({ type, key: entry.key, label: entry.name });
+    }
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -114,13 +205,13 @@ export default function Dashboard({ role }) {
           <div className="dashboard-toggle">
             <button
               className={scope === 'me' ? 'active' : ''}
-              onClick={() => setScope('me')}
+              onClick={() => changeScope('me')}
             >
               Mine
             </button>
             <button
               className={scope === 'all' ? 'active' : ''}
-              onClick={() => setScope('all')}
+              onClick={() => changeScope('all')}
             >
               Everyone
             </button>
@@ -140,14 +231,17 @@ export default function Dashboard({ role }) {
 
         {!loading && !error && stats && !isEmpty && (
           <div className="dashboard-grid">
+
             <section className="dashboard-card">
               <h2>Perfumes by season</h2>
               <ResponsiveContainer width="100%" height={300}>
                 <PieChart>
                   <Pie data={seasons} dataKey="perfumes" nameKey="name"
-                       innerRadius={55} outerRadius={100} stroke="var(--bg-secondary)">
+                       innerRadius={55} outerRadius={100} stroke="var(--bg-secondary)"
+                       onClick={d => handleSelect('season', seasons, d)}>
                     {seasons.map(s => (
-                      <Cell key={s.name} fill={SEASON_COLORS[s.name]} />
+                      <Cell key={s.name} fill={SEASON_COLORS[s.name]}
+                            style={{ cursor: s.perfumes > 0 ? 'pointer' : 'default' }} />
                     ))}
                   </Pie>
                   <Tooltip {...tooltipStyles} />
@@ -161,9 +255,11 @@ export default function Dashboard({ role }) {
               <ResponsiveContainer width="100%" height={300}>
                 <PieChart>
                   <Pie data={brands} dataKey="perfumes" nameKey="name"
-                       innerRadius={55} outerRadius={100} stroke="var(--bg-secondary)">
+                       innerRadius={55} outerRadius={100} stroke="var(--bg-secondary)"
+                       onClick={d => handleSelect('brand', brands, d)}>
                     {brands.map((b, i) => (
-                      <Cell key={b.name} fill={BRAND_COLORS[i % BRAND_COLORS.length]} />
+                      <Cell key={b.name} fill={BRAND_COLORS[i % BRAND_COLORS.length]}
+                            style={{ cursor: b.key ? 'pointer' : 'default' }} />
                     ))}
                   </Pie>
                   <Tooltip {...tooltipStyles} />
@@ -176,7 +272,11 @@ export default function Dashboard({ role }) {
               <h2>Most common notes</h2>
               <ResponsiveContainer width="100%" height={notes.length * 32 + 40}>
                 <BarChart data={notes} layout="vertical"
-                          margin={{ left: 10, right: 20, top: 5, bottom: 5 }}>
+                          margin={{ left: 10, right: 20, top: 5, bottom: 5 }}
+                          onClick={state => {
+                            const i = Number(state?.activeTooltipIndex);
+                            handleSelect('note', notes, notes[i]);
+                          }}>
                   <XAxis type="number" allowDecimals={false}
                          tick={{ fill: 'var(--text-secondary)' }}
                          stroke="var(--border)" />
@@ -191,6 +291,14 @@ export default function Dashboard({ role }) {
           </div>
         )}
       </div>
+
+      {selection && (
+        <PerfumeDrawer
+          selection={selection}
+          scope={scope}
+          onClose={() => setSelection(null)}
+        />
+      )}
     </div>
   );
 }

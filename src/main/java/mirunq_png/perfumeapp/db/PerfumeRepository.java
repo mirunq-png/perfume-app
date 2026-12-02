@@ -66,4 +66,53 @@ public interface PerfumeRepository extends JpaRepository<Perfume,Integer>
         order by count(p) desc, b.name
         """)
     List<BrandCount> countByBrandForUser(@Param("user") User user);
+
+    // dashboard
+    // global
+    @Query("""
+    select p from Perfume p join p.brand b join p.seasons s
+    where p.activ = 1 and s = :season
+    order by b.name, p.name
+    """)
+    List<Perfume> listBySeason(@Param("season") Season season);
+
+    @Query("""
+    select p from Perfume p join p.brand b
+    where p.activ = 1 and b.name = :brand
+    order by b.name, p.name
+    """)
+    List<Perfume> listByBrand(@Param("brand") String brand);
+
+    @Query("""
+    select p from Perfume p join p.brand b
+    where p.activ = 1
+      and exists (select 1 from PerfumeNote pn
+                  where pn.perfume = p and pn.note.name = :note)
+    order by b.name, p.name
+    """)
+    List<Perfume> listByNote(@Param("note") String note);
+
+    // user
+    @Query("""
+    select p from Perfume p join p.brand b join p.seasons s
+    where p.activ = 1 and p.user = :user and s = :season
+    order by b.name, p.name
+    """)
+    List<Perfume> listBySeasonForUser(@Param("season") Season season, @Param("user") User user);
+
+    @Query("""
+    select p from Perfume p join p.brand b
+    where p.activ = 1 and p.user = :user and b.name = :brand
+    order by b.name, p.name
+    """)
+    List<Perfume> listByBrandForUser(@Param("brand") String brand, @Param("user") User user);
+
+    @Query("""
+    select p from Perfume p join p.brand b
+    where p.activ = 1 and p.user = :user
+      and exists (select 1 from PerfumeNote pn
+                  where pn.perfume = p and pn.note.name = :note)
+    order by b.name, p.name
+    """)
+    List<Perfume> listByNoteForUser(@Param("note") String note, @Param("user") User user);
 }
