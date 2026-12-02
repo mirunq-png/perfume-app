@@ -4,9 +4,11 @@ import mirunq_png.perfumeapp.model.NoteLayer;
 import mirunq_png.perfumeapp.model.Perfume;
 import mirunq_png.perfumeapp.model.Type;
 import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.List;
+
+import static mirunq_png.perfumeapp.utility.StringUtils.formatText;
+
 @Service
 public class LayeringService
 {
@@ -162,9 +164,9 @@ public class LayeringService
         if (avgRating >= 8.0f)
             explanation.append("Both highly rated (avg ").append(String.format("%.1f", avgRating)).append("). ");
         else if (p1.getRating() >= 8.0f)
-            explanation.append(p1.getName()).append(" is highly rated. ");
+            explanation.append(formatText(p1.getName())).append(" is highly rated. ");
         else if (p2.getRating() >= 8.0f)
-            explanation.append(p2.getName()).append(" is highly rated. ");
+            explanation.append(formatText(p2.getName())).append(" is highly rated. ");
 
         // If it somehow scored well but didn't trigger the above texts, give a nice default
         if (explanation.length() == 0)
