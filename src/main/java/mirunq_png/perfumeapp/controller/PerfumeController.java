@@ -8,8 +8,10 @@ import mirunq_png.perfumeapp.db.UserRepository;
 import mirunq_png.perfumeapp.model.*;
 import mirunq_png.perfumeapp.service.LayeringService;
 import mirunq_png.perfumeapp.service.LegacyLayeringService;
+import mirunq_png.perfumeapp.service.SeasonInferenceService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,14 +26,18 @@ public class PerfumeController
     private final NoteRepository noteRepository;
     private final UserRepository userRepository;
     private final LayeringService layeringService;
+    private final SeasonInferenceService seasonInference;
+    private final JdbcTemplate jdbc;
 
-    public PerfumeController(PerfumeRepository perfumeRepository, BrandRepository brandRepository, NoteRepository noteRepository, UserRepository userRepository, LayeringService layeringService)
+    public PerfumeController(PerfumeRepository perfumeRepository, BrandRepository brandRepository, NoteRepository noteRepository, UserRepository userRepository, LayeringService layeringService, SeasonInferenceService seasonInference, JdbcTemplate jdbc)
     {
         this.perfumeRepository = perfumeRepository;
         this.brandRepository = brandRepository;
         this.noteRepository = noteRepository;
         this.userRepository = userRepository;
         this.layeringService = layeringService;
+        this.seasonInference = seasonInference;
+        this.jdbc = jdbc;
     }
 
     // get = reads/retrieves data
@@ -121,6 +127,18 @@ public class PerfumeController
         User currentUser = getCurrentUser();
         Perfume p = buildPerfume(body, currentUser);
         perfumeRepository.save(p);
+        if (p.getSeasons().isEmpty())
+        {
+            List<SeasonInferenceService.Inferred> inferred = seasonInference.infer(p);
+            if (!inferred.isEmpty())
+            {
+                for (var i : inferred) p.getSeasons().add(i.season());
+                perfumeRepository.saveAndFlush(p);
+                for (var i : inferred)
+                    jdbc.update("UPDATE prfm_parfum_sezon SET inferred = TRUE, confidence = ? WHERE parfum_id = ? AND season = ?",
+                            i.confidence(), p.getId(), i.season().name());
+            }
+        }
         attachNotes(p, body);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(Map.of("message", "Perfume added successfully!"));
