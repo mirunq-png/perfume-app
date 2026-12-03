@@ -11,9 +11,9 @@ public class LayeringService
     private static final double MAX_RATING = 10.0;
     private static final Map<NoteLayer, Double> LAYER_WEIGHT =
             Map.of(NoteLayer.TOP, 0.20, NoteLayer.HEART, 0.35, NoteLayer.BASE, 0.45);
-    private final NoteRarity rarity;
+    private final NoteSimilarity similarity;
 
-    public LayeringService(NoteRarity rarity) { this.rarity = rarity; }
+    public LayeringService(NoteSimilarity similarity) { this.similarity = similarity; }
     /** null = component skipped (missing data) */
     public record Breakdown(Double pyramid, Double sharedNotes, Double type, Double season,
                             Double rating, double total, List<String> sharedNoteNames) {}
@@ -42,33 +42,25 @@ public class LayeringService
 
     private Overlap noteOverlap(Perfume a, Perfume b)
     {
-        Map<String, PerfumeNote> ia = index(a), ib = index(b);
-        if (ia.isEmpty() || ib.isEmpty()) return new Overlap(null, List.of());
+        Set<NoteSimilarity.Pair> pa = pairs(a), pb = pairs(b);
+        if (pa.isEmpty() || pb.isEmpty()) return new Overlap(null, List.of());
 
-        Set<String> keys = new TreeSet<>(ia.keySet());
-        keys.addAll(ib.keySet());
-        double inter = 0, union = 0;
-        List<String> shared = new ArrayList<>();
-        for (String k : keys)
-        {
-            PerfumeNote pn = ia.containsKey(k) ? ia.get(k) : ib.get(k);
-            double w = LAYER_WEIGHT.get(pn.getLayer()) * rarity.of(pn.getNote().getId());
-            union += w;
-            if (ia.containsKey(k) && ib.containsKey(k))
-            {
-                inter += w;
-                shared.add(pn.getNote().getName() + " (" + pn.getLayer().name().toLowerCase() + ")");
-            }
-        }
-        return new Overlap(union == 0 ? null : inter / union, shared);
+        Map<Integer, String> names = new HashMap<>();
+        for (PerfumeNote pn : a.getNotes()) names.put(pn.getNote().getId(), pn.getNote().getName());
+
+        List<String> shared = similarity.shared(pa, pb).stream()
+                .sorted(Comparator.comparing((NoteSimilarity.Pair p) -> p.noteId() + ":" + p.layer()))
+                .map(p -> names.get(p.noteId()) + " (" + p.layer().name().toLowerCase() + ")")
+                .toList();
+        return new Overlap(similarity.jaccard(pa, pb), shared);
     }
 
-    private Map<String, PerfumeNote> index(Perfume p)
+    private Set<NoteSimilarity.Pair> pairs(Perfume p)
     {
-        Map<String, PerfumeNote> m = new HashMap<>();
+        Set<NoteSimilarity.Pair> s = new HashSet<>();
         for (PerfumeNote pn : p.getNotes())
-            m.put(pn.getNote().getId() + ":" + pn.getLayer(), pn);
-        return m;
+            s.add(new NoteSimilarity.Pair(pn.getNote().getId(), pn.getLayer()));
+        return s;
     }
 
     private Double seasonJaccard(Perfume p1, Perfume p2)

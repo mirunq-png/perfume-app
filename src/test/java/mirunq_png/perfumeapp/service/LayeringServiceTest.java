@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class LayeringServiceTest
 {
     private final NoteRarity rarity = new NoteRarity(Map.of(1, 0.9, 2, 0.5, 3, 0.2), 0.5);
-    private final LayeringService svc = new LayeringService(rarity);
+    private final LayeringService svc = new LayeringService(new NoteSimilarity(rarity));
 
     private Note note(int id, String name)
     {
