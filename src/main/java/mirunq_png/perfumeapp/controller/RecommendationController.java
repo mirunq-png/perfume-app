@@ -30,6 +30,7 @@ public class RecommendationController
     public ResponseEntity<?> get(@RequestParam(defaultValue="similar") String mode,
                                  @RequestParam(required=false) String season,
                                  @RequestParam(required=false) String gender,
+                                 @RequestParam(required=false) List<String> notes,
                                  @RequestParam(defaultValue="5") int limit)
     {
         if (!mode.equals("similar") && !mode.equals("new"))
@@ -50,11 +51,12 @@ public class RecommendationController
         String g = gender == null || gender.isBlank() ? null : gender.trim().toLowerCase();
         if (g != null && !Set.of("male", "female", "unisex").contains(g))
             return ResponseEntity.badRequest().body(Map.of("error", "Invalid gender."));
-
+        List<String> noteList = notes == null ? List.of() : notes.stream()
+                .map(n -> n.trim().toUpperCase()).filter(n -> !n.isEmpty()).distinct().limit(5).toList();
         User user = getCurrentUser();
         List<Perfume> owned = perfumeRepository.findByActivAndUser(1, user);
         limit = Math.min(Math.max(limit, 1), 20);
-        return ResponseEntity.ok(recommendationService.recommend(user, owned, mode.equals("new"), s, g, limit));
+        return ResponseEntity.ok(recommendationService.recommend(user, owned, mode.equals("new"), s, g, noteList, limit));
     }
 
     private User getCurrentUser()

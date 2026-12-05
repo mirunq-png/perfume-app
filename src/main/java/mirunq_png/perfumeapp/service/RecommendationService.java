@@ -14,6 +14,7 @@ public class RecommendationService
     private static final double LAMBDA = 0.7; // relevance vs diversity in MMR
     private static final double MIN_RATING = 3.0; // catalogue scale, 1-5
     private static final int POOL = 1000; // candidates kept before MMR
+    private static final double DUPLICATE_SIM = 0.95; // note sets this similar = usually same perfume
 
     public record Result(int id, String name, String brand, String gender,
                          double rating, int score, String explanation) {}
@@ -37,7 +38,7 @@ public class RecommendationService
     }
 
     public List<Result> recommend(User user, List<Perfume> owned, boolean novel,
-                                  Season season, String gender, int limit)
+                                  Season season, String gender, List<String> notes, int limit)
     {
         // 1. the user's collection as sets of (note, layer) pairs
         Map<Integer, String> noteNames = new HashMap<>();
@@ -111,6 +112,12 @@ public class RecommendationService
                     + " WHERE s.ctlg_parfum_id = c.ctlg_parfum_id AND s.season = ?)");
             args.add(season.name());
         }
+        for (String n : notes)
+        {
+            sql.append(" AND EXISTS (SELECT 1 FROM ctlg_parfum_note fn JOIN prfm_note fnn ON fnn.nota_id = fn.nota_id"
+                    + " WHERE fn.ctlg_parfum_id = c.ctlg_parfum_id AND UPPER(TRIM(fnn.nume_nota)) = ?)");
+            args.add(n);
+        }
         sql.append(" ORDER BY regexp_replace(UPPER(b.nume_brand), '[^[:alnum:]]', '', 'g'),"
                 + " regexp_replace(UPPER(c.nume_parfum), '[^[:alnum:]]', '', 'g'),"
                 + " c.rating_count DESC NULLS LAST");
@@ -166,6 +173,7 @@ public class RecommendationService
             c.relevance = novel ? 1 - c.maxSim : c.maxSim;
         }
         if (!novel) cands.removeIf(c -> c.maxSim == 0);
+        cands.removeIf(c -> c.maxSim >= DUPLICATE_SIM);
 
         // 5. pool: best relevance first, catalogue rating breaks ties
         cands.sort(Comparator.comparingDouble((Cand c) -> c.relevance).reversed()
