@@ -8,6 +8,8 @@ import Layer from './pages/Layer';
 import Filter from './pages/Filter';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import Catalogue from './pages/Catalogue';
+import Recommendations from './pages/Recommendations';
 import { ThemeProvider } from './context/ThemeContext';
 import { tryRefresh, api, setAccessToken } from './utils/api';
 import './styles/theme.css';
@@ -100,6 +102,16 @@ function App() {
                 <Dashboard role={role} />
               </ProtectedRoute>
             } />
+        <Route path="/catalogue" element={
+          <ProtectedRoute user={user}>
+            <Catalogue />
+          </ProtectedRoute>
+        } />
+        <Route path="/recommendations" element={
+          <ProtectedRoute user={user}>
+            <Recommendations />
+          </ProtectedRoute>
+        } />
         </Routes>
       </BrowserRouter>
     </ThemeProvider>

@@ -52,7 +52,10 @@ export default function Collection() {
       <div className="collection-header">
         <button className="back-btn" onClick={() => navigate('/')}>← Back</button>
         <h1>Your collection</h1>
-        <button className="add-btn" onClick={() => navigate('/add')}>Add new 🩷</button>
+        <div style={{ display: 'flex', gap: '10px' }}>
+            <button className="add-btn" onClick={() => navigate('/catalogue')}>Catalogue</button>
+            <button className="add-btn" onClick={() => navigate('/add')}>Add new 🩷</button>
+        </div>
       </div>
 
       {loading && (
@@ -69,7 +72,7 @@ export default function Collection() {
 
       {!loading && perfumes.length === 0 && (
         <motion.div className="empty-state" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}>
-          <p>No perfumes yet. Add your first one!</p>
+          <p>No perfumes yet. Try searching the catalogue or add one manually!</p>
           <button onClick={() => navigate('/add')}>Add Perfume</button>
         </motion.div>
       )}

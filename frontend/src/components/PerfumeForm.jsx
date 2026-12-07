@@ -9,12 +9,12 @@ export default function PerfumeForm({ onSubmit, loading, initialData = null, onD
     name: initialData?.name || '',
     brand: initialData?.brand?.name || '',
     newBrand: '',
-    ml: initialData?.ml || '100',
+    ml: initialData?.ml ?? '',
     type: initialData?.type || 'EDP',
     topNotes: '',
     heartNotes: '',
     baseNotes: '',
-    rating: initialData?.rating || '',
+    rating: initialData?.rating ?? '',
     seasons: [],
     fragranticaUrl: initialData?.fragranticaUrl || '',
   });
@@ -224,7 +224,7 @@ export default function PerfumeForm({ onSubmit, loading, initialData = null, onD
       setMessage({ text: 'Base notes are required', type: 'error' });
       return;
     }
-    if (formData.seasons.length === 0) {
+    if (initialData && formData.seasons.length === 0) {
       setMessage({ text: 'Please select at least one season', type: 'error' });
       return;
     }
@@ -232,12 +232,12 @@ export default function PerfumeForm({ onSubmit, loading, initialData = null, onD
     const submitData = {
       name: formData.name.trim().toUpperCase(),
       brand: finalBrand.toUpperCase(),
-      ml: parseInt(formData.ml),
+      ml: formData.ml ? parseInt(formData.ml, 10) : null,
       type: formData.type,
       topNotes: formData.topNotes.trim().toUpperCase(),
       heartNotes: formData.heartNotes.trim().toUpperCase(),
       baseNotes: formData.baseNotes.trim().toUpperCase(),
-      rating: formData.rating ? parseFloat(formData.rating) : null,
+      rating: formData.rating !== '' ? parseFloat(formData.rating) : null,
       seasons: formData.seasons.join(', '),
       fragranticaUrl: formData.fragranticaUrl.trim() || null,
     };
@@ -382,16 +382,17 @@ export default function PerfumeForm({ onSubmit, loading, initialData = null, onD
       <div className="form-row">
         <div className="form-group">
           <label htmlFor="ml">
-            Volume (ml) *
+            Volume (ml)
             {missingFields.includes('ml') && <span className="warning-indicator" title="Not found in Fragrantica">!</span>}
           </label>
-          <select 
-            id="ml" 
-            name="ml" 
+          <select
+            id="ml"
+            name="ml"
             className={missingFields.includes('ml') ? 'warning-border' : ''}
-            value={formData.ml} 
+            value={formData.ml}
             onChange={handleChange}
           >
+            <option value="">Not set</option>
             {mlOptions.map((ml) => (
               <option key={ml} value={ml}>
                 {ml} ml
@@ -413,7 +414,7 @@ export default function PerfumeForm({ onSubmit, loading, initialData = null, onD
             onChange={handleChange}
           >
             <option value="EDP">Eau de Parfum</option>
-            <option value="ETP">Eau de Toilette</option>
+            <option value="EDT">Eau de Toilette</option>
             <option value="BM">Body Mist</option>
           </select>
         </div>
